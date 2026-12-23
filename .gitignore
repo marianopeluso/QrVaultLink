@@ -1,0 +1,47 @@
+# --- QRVaultLink user data. NEVER commit these ---
+# The program creates these folders next to its file.
+/qrcodes/
+/received/
+/png/
+/logs/
+*.fss3
+*.fss3key
+*.fss3pub
+*.pem
+
+# --- Signing keys. NEVER commit these ---
+*.jks
+*.keystore
+*.p12
+firma_test/
+*password*.txt
+
+# --- Python and PyInstaller ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+build/
+dist/
+*.spec
+
+# --- Android ---
+/mobile/build/
+
+# Executables, archives and checksums belong to the Releases page only
+*.exe
+*.apk
+*.zip
+*.sha256
+*.sha256.asc
+# Library sources used by the Android build
+!/mobile/third_party/*.zip
+
+# --- System files ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Old documents kept only on the author's computer
+/OLD*/
