@@ -1,5 +1,9 @@
-cryptography>=41.0.0
-qrcode[pil]>=8.0
-colorama>=0.4.6
-opencv-python>=4.8.0
-pyzbar>=0.1.9
+# QRVaultLink 2.3.1 desktop, Python 3.10 or later
+# Required
+PySide6
+cryptography>=44
+numpy
+# Reading of QR codes, recommended
+zxing-cpp
+# Webcam and videos, optional
+opencv-python
