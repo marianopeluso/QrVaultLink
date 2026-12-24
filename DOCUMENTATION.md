@@ -114,7 +114,7 @@ Camera images are never saved.
 
 **Hide**
 
-1. Choose a cover picture. The original is never changed.
+1. Choose a cover picture. The original is never changed. The cover can be a JPG, PNG, BMP or WebP picture. The result is always a PNG file, usually larger than the original.
 2. Enter a message or load a file up to 2 MB.
 3. Choose a password and press **Create the picture**. The result is saved in the `png` folder.
 
