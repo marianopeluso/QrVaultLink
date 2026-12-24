@@ -72,7 +72,7 @@ import java.util.concurrent.Executors;
  * no contacts.
  */
 public class MainActivity extends Activity {
-    private static final String VERSION = "0.5.0";
+    private static final String VERSION = "0.5.1";
     private static final int RC_SAVE = 5, RC_CONFIRM = 6, RC_SCAN_DECODE = 11, RC_QR_IMAGE_DECODE = 12, RC_VIDEO_DECODE = 13,
             RC_PNG_REVEAL = 14, RC_OPEN_FSS3 = 15, RC_CREATE_FILE = 16;
     private static final int MAX_VIDEO_FRAMES = 3000;   // the desktop writes at most int(400 x 1.6) + 5 frames
@@ -80,6 +80,7 @@ public class MainActivity extends Activity {
     private static final long CLIP_CLEAR_MS = 15 * 1000L;
     private static final int MAX_TEXT = 8 * 1024;
     private static final int MAX_FILE_QR = 100 * 1024;           // a file in Create QR (as the desktop)
+    private static final int MAX_COPY = 150 * 1024;               // the Android clipboard refuses about 1 MB
     private static final int MAX_CONTAINER = 25 * 1024 * 1024;   // an encrypted file opened on the phone
     private static final int TAB_TEXT = 0, TAB_DECODE = 1;
 
@@ -127,11 +128,18 @@ public class MainActivity extends Activity {
     private boolean animPaused, animRendering;
 
     // ---- Decode QR
-    private final QvCodec.Assembler assembler = new QvCodec.Assembler();
+    private final QvCodec.Assembler assembler = new QvCodec.Assembler(android.os.SystemClock::elapsedRealtime);
+    /** Encrypted, scanned with the camera and not yet opened, saved, copied or discarded: kept 10 minutes, also locked. */
+    private final HeldQr held = new HeldQr();
+    private final Runnable heldExpired = this::dropExpired;
     private QvCodec.Item decoded;
     private String decodedText;
     private NamedFile decodedFile;
     private boolean decodedFromPng;   // the decoded content was hidden in a PNG picture
+    private boolean decodedFromFile;  // it was opened from a file, so it is already saved
+    private boolean decodedFromCamera;   // nothing else on the phone holds it
+    private boolean decodedKept;      // saved as .fss3
+    private boolean decodedCopied;    // copied as FSS3 text
 
     // clipboard auto-clear
     private String clipText;
@@ -232,6 +240,9 @@ public class MainActivity extends Activity {
         ui.removeCallbacksAndMessages(null);
         if (clipText != null) clearClipboardIfOurs();
         wipeSession();
+        held.clear();
+        assembler.clear();
+        ScanActivity.onNewPart = null;
         if (progress != null) progress.dismiss();
         worker.shutdownNow();
         super.onDestroy();
@@ -469,7 +480,40 @@ public class MainActivity extends Activity {
         if (s == null) return;
         Intent i = pendingIncoming;
         pendingIncoming = null;
-        if (i != null) handleIncoming(i);
+        ui.removeCallbacks(heldExpired);
+        assembler.keepEncrypted(HeldQr.KEEP_MS);
+        if (i != null) {
+            handleIncoming(i);
+            return;
+        }
+        QvCodec.Item waiting = held.get(clock());
+        if (waiting != null) {
+            setDecoded(waiting);
+            decodedFromCamera = decoded != null;
+        } else if (assembler.pending() != null) {       // a set or an animated QR to continue
+            tab = TAB_DECODE;
+            showShell();
+        }
+    }
+
+    private static long clock() {
+        return android.os.SystemClock.elapsedRealtime();
+    }
+
+    /** While the app is locked: forgets what is over 10 minutes old, and comes back for the rest. */
+    private void dropExpired() {
+        ui.removeCallbacks(heldExpired);
+        if (s != null) return;
+        long left = Math.max(held.left(clock()), assembler.keepEncrypted(HeldQr.KEEP_MS));
+        if (left > 0) ui.postDelayed(heldExpired, left);      // and checked again when the app is unlocked
+    }
+
+    /** The camera is reading new parts: the lock timer starts again, as with a touch. */
+    private void scanProgress() {
+        if (s == null || stoppedAt < 0 || stoppedDelay <= 0) return;
+        ui.removeCallbacks(autoLock);
+        stoppedAt = clock();
+        ui.postDelayed(autoLock, stoppedDelay);
     }
 
     private void lock(String msg) {
@@ -481,6 +525,7 @@ public class MainActivity extends Activity {
         ui.removeCallbacks(autoLock);
         clearClipboardIfOurs();
         wipeSession();
+        dropExpired();
         store.clearShareDir();
         showGate();
         if (msg != null) toast(msg);
@@ -501,8 +546,9 @@ public class MainActivity extends Activity {
         animView = null;
         clearDecoded();
         clearPaste();
-        assembler.clear();
+        assembler.keepEncrypted(HeldQr.KEEP_MS);
         pendingSave = null;
+        afterSave = null;
     }
 
     private Session newSession(byte[] db) {
@@ -535,6 +581,8 @@ public class MainActivity extends Activity {
             clearClipboardIfOurs();
             boolean ok = store.destroyAll() & quick.wipeAll();
             wipeSession();
+            held.clear();
+            assembler.clear();
             store.clearShareDir();
             backAction = null;
             showGate();
@@ -651,6 +699,7 @@ public class MainActivity extends Activity {
             Intent i = new Intent(this, ScanActivity.class);
             if (cameraForDecode) {
                 ScanActivity.assembler = assembler;
+                ScanActivity.onNewPart = this::scanProgress;
                 ScanActivity.result = null;
                 i.putExtra(ScanActivity.EXTRA_MODE, "decode");
             }
@@ -776,21 +825,12 @@ public class MainActivity extends Activity {
             else createFileQr();
         });
         content.addView(create, lpMatchTop(10));
-        Button all = smallButton("Clear all");
-        all.setOnClickListener(v -> {
+        addClearAll("Clears the text, the file and the password on this page. Saved files are not deleted.", () -> {
             if (textField != null) textField.setText("");
             textDraft = "";
             clearCreateFile();
             if (pw1 != null) pw1.setText("");
-            showShell();
         });
-        LinearLayout ar = row();
-        ar.setGravity(Gravity.END);
-        ar.addView(all);
-        content.addView(ar, lpMatchTop(12));
-        TextView allNote = note("Clears the text, the file and the password on this page. Saved files are not deleted.");
-        allNote.setGravity(Gravity.END);
-        content.addView(allNote, lpMatch());
     }
 
     private void createTextQr() {
@@ -1126,6 +1166,18 @@ public class MainActivity extends Activity {
         }, this::error);
     }
 
+    /** Last button of a page, in full width and with what it clears below, as in FSS3 Mobile. */
+    private void addClearAll(String what, Runnable clear) {
+        Button all = button("Clear all", false);
+        all.setOnClickListener(v -> {
+            clear.run();
+            showShell();
+            toast("Page cleared.");
+        });
+        content.addView(all, lpMatchTop(14));
+        content.addView(note(what));
+    }
+
     // ================================================================ Decode QR
 
     private String pasteDraft = "";          // kept when the pasted text cannot be opened
@@ -1168,6 +1220,15 @@ public class MainActivity extends Activity {
         vid.setOnClickListener(v -> openDocument(RC_VIDEO_DECODE, "video/*"));
         content.addView(vid, lpMatchTop(6));
 
+        Button png = actionButton("🔍  Reveal PNG", "A message or a file hidden in a picture");
+        png.setOnClickListener(v -> openDocument(RC_PNG_REVEAL, "*/*"));
+        content.addView(png, lpMatchTop(6));
+        content.addView(note(PNG_DISCLAIMER));
+        Button opn = actionButton("🔓  Open an .fss3 file", "A file or a message encrypted with a password");
+        opn.setOnClickListener(v -> openDocument(RC_OPEN_FSS3, "*/*"));
+        content.addView(opn, lpMatchTop(6));
+        content.addView(note(CHAT_FILES_NOTE));
+
         LinearLayout pasteBox = new LinearLayout(this);
         pasteBox.setOrientation(LinearLayout.VERTICAL);
         pasteBox.setBackground(round(Color.WHITE, 16, border()));
@@ -1194,15 +1255,6 @@ public class MainActivity extends Activity {
         pr.addView(openBtn, weight());
         pasteBox.addView(pr, lpMatchTop(6));
         content.addView(pasteBox, lpMatchTop(6));
-
-        Button opn = actionButton("🔓  Open an .fss3 file", "A file or a message encrypted with a password");
-        opn.setOnClickListener(v -> openDocument(RC_OPEN_FSS3, "*/*"));
-        content.addView(opn, lpMatchTop(6));
-        Button png = actionButton("🔍  Reveal PNG", "A message or a file hidden in a picture");
-        png.setOnClickListener(v -> openDocument(RC_PNG_REVEAL, "*/*"));
-        content.addView(png, lpMatchTop(6));
-        content.addView(note(PNG_DISCLAIMER));
-        content.addView(note(CHAT_FILES_NOTE));
     }
 
     private void clearPaste() {
@@ -1308,6 +1360,30 @@ public class MainActivity extends Activity {
             pass.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
             pass.setOnEditorActionListener((x, a, e) -> { openDecoded(pass); return true; });
             box.addView(openBtn, lpMatchTop(6));
+            if (!decodedFromFile) {
+                boolean canCopy = it.data.length <= MAX_COPY;      // a picture can hide up to 2 MB
+                box.addView(tv(canCopy ? "To open it later, save or copy it. It stays encrypted."
+                        : "To open it later, save it as an .fss3 file. It stays encrypted.", 13, false, muted()),
+                        lpMatchTop(12));
+                final Button save = button(decodedKept ? "Saved as .fss3" : "Save as .fss3", false);
+                save.setOnClickListener(v -> {
+                    saveDocument(it.data.clone(), containerFileName(it.data), "application/octet-stream");
+                    afterSave = () -> {
+                        held.forget(it);
+                        if (decoded != it) return;
+                        decodedKept = true;
+                        save.setText("Saved as .fss3");
+                    };
+                });
+                box.addView(save, lpMatchTop(6));
+                Button copyText = button("Copy as FSS3 text", false);
+                copyText.setOnClickListener(v -> {
+                    copyToClipboard(Fss3.toArmor(it.data), false);      // encrypted: it stays in the clipboard
+                    decodedCopied = true;
+                    held.forget(it);
+                });
+                if (canCopy) box.addView(copyText, lpMatchTop(6));
+            }
         }
         addReadAnother();
     }
@@ -1315,8 +1391,32 @@ public class MainActivity extends Activity {
     /** Closes and wipes the content, and goes back to the reading page. */
     private void addReadAnother() {
         Button again = button("Clear and read another", false);
-        again.setOnClickListener(v -> { forgetDecoded(); showShell(); });
+        again.setOnClickListener(v -> {
+            boolean locked = decodedText == null && decodedFile == null;
+            if (locked && decodedFromCamera && !decodedKept && !decodedCopied) {
+                track(new AlertDialog.Builder(this).setTitle("Discard the content?")
+                        .setMessage("The content was not saved. To open it later, you must scan the QR code again.")
+                        .setNegativeButton("Go back", null)
+                        .setPositiveButton("Discard", (d, w) -> { forgetDecoded(); showShell(); })
+                        .show());
+                return;
+            }
+            forgetDecoded();
+            showShell();
+        });
         content.addView(again, lpMatchTop(12));
+    }
+
+    /** The same kind of name as the other apps: received_1A2B3C4D_2026-12-24_10-30-00.fss3 */
+    private static String containerFileName(byte[] container) {
+        String id = "content";
+        try {
+            byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest(container);
+            id = String.format(Locale.ROOT, "%02X%02X%02X%02X", h[0], h[1], h[2], h[3]);
+        } catch (java.security.NoSuchAlgorithmException ignored) {
+            // SHA-256 is always present
+        }
+        return "received_" + id + "_" + new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.ROOT).format(new Date()) + ".fss3";
     }
 
     private int failedOpens;
@@ -1353,6 +1453,7 @@ public class MainActivity extends Activity {
             }
         }, r -> {
             failedOpens = 0;
+            held.forget(it);
             if (r instanceof String) decodedText = (String) r; else decodedFile = (NamedFile) r;
             showShell();
         }, e -> {
@@ -1456,12 +1557,13 @@ public class MainActivity extends Activity {
     private void forgetDecoded() {
         QvCodec.Item it = decoded;
         clearDecoded();
+        held.forget(it);
         if (it != null) assembler.forget(it);
     }
 
     private void clearDecoded() {
         decoded = null;
-        decodedFromPng = false;
+        decodedFromPng = decodedFromFile = decodedFromCamera = decodedKept = decodedCopied = false;
         decodedText = null;
         if (decodedFile != null) Arrays.fill(decodedFile.data, (byte) 0);
         decodedFile = null;
@@ -1667,7 +1769,8 @@ public class MainActivity extends Activity {
         spBox.setPadding(dp(6), dp(2), dp(6), dp(2));
         spBox.addView(delay, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
         box.addView(spBox, lpMatch());
-        box.addView(tv("Locking clears everything in the app. Files you saved are not deleted.", 13, false, muted()));
+        box.addView(tv("Locking clears everything in the app. Only encrypted content scanned with the camera and not yet "
+                + "opened or saved stays in memory, for 10 minutes. Files you saved are not deleted.", 13, false, muted()));
         box.addView(space(14));
     }
 
@@ -1726,7 +1829,15 @@ public class MainActivity extends Activity {
             byte[] b = readUriBytes(u);
             return isContainer(b) ? b : parseText(new String(b, StandardCharsets.UTF_8));   // up to 33 MB: off the screen thread
         }, r -> {
-            if (r instanceof byte[]) openContainer((byte[]) r); else routeParsed((Object[]) r, name);
+            if (r instanceof byte[]) {
+                openContainer((byte[]) r);
+                if (decoded != null && decoded.data == r) {
+                    decodedFromFile = true;
+                    showShell();
+                }
+            } else {
+                routeParsed((Object[]) r, name);
+            }
         }, this::error);
     }
 
@@ -1858,7 +1969,10 @@ public class MainActivity extends Activity {
         }
     }
 
+    private Runnable afterSave;      // runs once, when the file chosen in saveDocument is written
+
     private void saveDocument(byte[] data, String name, String mime) {
+        afterSave = null;
         if (pendingSave != null) Arrays.fill(pendingSave, (byte) 0);
         pendingSave = data;
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
@@ -1884,7 +1998,10 @@ public class MainActivity extends Activity {
         }
         if (rc == RC_SAVE) {
             final byte[] bytes = pendingSave;
+            final Runnable saved = afterSave;
             pendingSave = null;
+            afterSave = null;
+            if (result == RESULT_OK && bytes == null) toast("Not saved. The app was locked. Try again.");
             if (result != RESULT_OK || data == null || data.getData() == null || bytes == null) {
                 if (bytes != null) Arrays.fill(bytes, (byte) 0);
                 return;
@@ -1898,10 +2015,26 @@ public class MainActivity extends Activity {
                 } finally {
                     Arrays.fill(bytes, (byte) 0);
                 }
-            }, r -> toast("Saved."), this::error);
+            }, r -> {
+                toast("Saved.");
+                if (saved != null) saved.run();
+            }, this::error);
             return;
         }
+        if (rc == RC_SCAN_DECODE) {
+            ScanActivity.onNewPart = null;
+            if (result == RESULT_OK) held.hold(ScanActivity.result, clock());
+        }
         if (s == null) {
+            if (rc == RC_SCAN_DECODE) {              // locked in the meantime: encrypted content waits 10 minutes
+                ScanActivity.result = null;
+                ScanActivity.assembler = null;
+                dropExpired();
+                if (result == RESULT_OK && held.get(clock()) != null) {
+                    toast("The app was locked. Unlock it to open the content.");
+                    return;
+                }
+            }
             if (result == RESULT_OK) toast("The app was locked. Unlock it and try again.");
             return;
         }
@@ -1929,7 +2062,10 @@ public class MainActivity extends Activity {
             QvCodec.Item it = ScanActivity.result;
             ScanActivity.result = null;
             ScanActivity.assembler = null;
-            if (result == RESULT_OK && it != null) setDecoded(it);
+            if (result == RESULT_OK && it != null) {
+                setDecoded(it);
+                decodedFromCamera = decoded != null;
+            }
             else { tab = TAB_DECODE; showShell(); }
         }
     }
@@ -2169,6 +2305,7 @@ public class MainActivity extends Activity {
                 + "• Reveal PNG: opens a message or a file hidden in a picture by QRVaultLink on a computer\n"
                 + "• Also opens .fss3 files, FSS3 messages, SonarLink packets and the text of QR codes read with "
                 + "another app\n"
+                + "• Encrypted content can be saved as an .fss3 file or copied as FSS3 text, and opened later\n"
                 + "• Files shared from a chat with Share or Open with go directly to Decode QR", 14, false, ink()));
         box.addView(space(14));
         box.addView(tv("Security", 17, true, navy()));
@@ -2179,7 +2316,7 @@ public class MainActivity extends Activity {
                 + "• App lock with fingerprint, face or phone PIN\n"
                 + "• Texts, files and passwords are never saved by the app\n"
                 + "• Screenshots and screen recording are blocked, and the recent apps show no preview\n"
-                + "• Copied texts and passwords are removed from the clipboard after 15 seconds\n"
+                + "• Copied texts and passwords are removed from the clipboard after 15 seconds. Encrypted text is not removed\n"
                 + "• No Internet permission and no backup", 14, false, ink()));
         box.addView(space(14));
         box.addView(tv("Limitations", 17, true, navy()));
@@ -2286,8 +2423,9 @@ public class MainActivity extends Activity {
                             + "• A lost password cannot be recovered.\n"
                             + "• Send pictures and videos as documents. Chat apps compress photos and can make the codes "
                             + "unreadable.\n"
-                            + "• The app locks after a period without activity and clears everything in it. You can change the"
-                            + " time in About."}};
+                            + "• The app locks after a period without activity and clears everything in it. Only encrypted "
+                            + "content scanned with the camera stays in memory, for 10 minutes. You can change the "
+                            + "lock time in About."}};
 
     private void showIntro(final int step, final boolean fromAbout) {
         backAction = step > 0 ? () -> showIntro(step - 1, fromAbout) : (fromAbout ? this::showAbout : this::finishIntro);

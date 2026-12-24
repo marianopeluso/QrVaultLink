@@ -2,6 +2,24 @@
 
 All notable changes to QRVaultLink. Dates use the format YYYY-MM-DD. The desktop program and the Android app have separate version numbers.
 
+## Android [0.5.1] - 2026-12-24
+
+### Added
+
+- **Save as .fss3** for content protected with a password. You can save it while it is still encrypted and open it later with **Open an .fss3 file**.
+- **Copy as FSS3 text** for the same content, up to 150 KB. The copied text is encrypted. You can keep it in a note or a chat and open it later with **Text of a QR code**.
+- Both work for content from QR codes, animated QR and PNG pictures.
+- Content protected with a password and scanned with the camera stays in memory for 10 minutes if the app locks, always encrypted. The same applies to an animated QR or a set not yet complete.
+- Confirmation before the app discards protected content that was scanned with the camera and not saved or copied
+
+### Changed
+
+- The app no longer locks while the camera is reading new parts of an animated QR or a set.
+- **Decode QR** has a clearer order: camera, pictures, video, Reveal PNG, .fss3 file and text. Each note is next to the function it describes.
+- **Clear all** in Create QR uses the full width of the page, as in FSS3 Mobile.
+
+The formats have not changed. QR codes, videos and files made with 0.5.0 work with 0.5.1, and the other way round.
+
 ## Desktop [2.3.1] - 2026-12-23
 
 First public release of version 2. It is a new program with a graphical interface and replaces the command line tool. **Version 1.0 cannot read the QR codes created with version 2.**

@@ -1,6 +1,6 @@
 # Format specifications
 
-This document describes what QRVaultLink writes into QR codes, videos and pictures, so that the data can be checked or decoded without the program. It applies to QRVaultLink 2.3.1 for the desktop and QRVaultLink Mobile 0.5.0. Differences between the two are indicated.
+This document describes what QRVaultLink writes into QR codes, videos and pictures, so that the data can be checked or decoded without the program. It applies to QRVaultLink 2.3.1 for the desktop and QRVaultLink Mobile 0.5.1. Differences between the two are indicated.
 
 1. [FSS3 container (password mode)](#1-fss3-container-password-mode)
 2. [Readable QR](#2-readable-qr)

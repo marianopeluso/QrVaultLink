@@ -25,7 +25,7 @@ D8="${D8:-${BUILD_TOOLS:+$BUILD_TOOLS/d8}}"
 ZIPALIGN="${ZIPALIGN:-${BUILD_TOOLS:+$BUILD_TOOLS/zipalign}}"
 : "${AAPT2:?set AAPT2 or BUILD_TOOLS}" "${D8:?set D8 or BUILD_TOOLS}" "${ZIPALIGN:?set ZIPALIGN or BUILD_TOOLS}"
 
-VERSION_NAME=0.5.0; VERSION_CODE=35
+VERSION_NAME=0.5.1; VERSION_CODE=36
 OUT=build; BC="$OUT/bouncycastle-b6f84e2"; ZX="$OUT/zxing-core-3.5.3"
 rm -rf "$OUT"; mkdir -p "$OUT/res" "$OUT/gen" "$OUT/bc" "$OUT/classes" "$OUT/dex"
 

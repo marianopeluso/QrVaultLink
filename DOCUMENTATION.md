@@ -1,6 +1,6 @@
 # User guide
 
-This guide covers QRVaultLink 2.3.1 for the desktop and QRVaultLink Mobile 0.5.0 for Android.
+This guide covers QRVaultLink 2.3.1 for the desktop and QRVaultLink Mobile 0.5.1 for Android.
 
 1. [How it works](#1-how-it-works)
 2. [Passwords](#2-passwords)
@@ -137,7 +137,9 @@ The page lists the operations with date, type and result. It does not contain co
 
 The app asks you to create the app lock, which uses the fingerprint, the face or the PIN of the phone. If the phone has no screen lock, set one in the Android settings first. The app locks after 2 minutes without use. You can choose 3 or 5 minutes in **About**.
 
-Locking clears everything in the app. Files you saved are not deleted.
+Locking clears everything in the app, with one exception. Content protected with a password that you scanned with the camera stays in memory, still encrypted, for 10 minutes after the scan. When you unlock the app, you can open it. The exception ends when you open, save, copy or discard the content.
+
+Files you saved are not deleted.
 
 ### Create QR
 
@@ -148,6 +150,8 @@ Locking clears everything in the app. Files you saved are not deleted.
 
 The phone never creates sets of codes. Content that does not fit in one code becomes an animated QR.
 
+**Clear all** clears the text, the file and the password on the page. Saved files are not deleted.
+
 ### Decode QR
 
 | Button | What it reads |
@@ -155,13 +159,20 @@ The phone never creates sets of codes. Content that does not fit in one code bec
 | Scan with the camera | A QR code, a set or an animated QR |
 | QR pictures | One picture, or all the pictures of a set together |
 | Animated QR video | The MP4 video saved by QRVaultLink |
-| Text of a QR code | The text of a code read with another app, an FSS3 message or SonarLink packets |
-| Open an .fss3 file | A file or a message encrypted with a password |
 | Reveal PNG | A message or a file hidden in a picture |
+| Open an .fss3 file | A file or a message encrypted with a password |
+| Text of a QR code | The text of a code read with another app, an FSS3 message or SonarLink packets |
 
 If the content is protected, enter the password and press **Open**. Copy the text or press **Save file…**. **Clear and read another** deletes the content from the app and goes back to the reading page.
 
-If a set or an animated QR is not complete, the app shows what is missing and you can continue the scan from that point.
+If you cannot open the content now, keep it encrypted and open it later with the same password. This works for QR codes, animated QR and PNG pictures.
+
+- **Save as .fss3** creates an encrypted file. Open it later with **Open an .fss3 file**.
+- **Copy as FSS3 text** copies the encrypted content as a text, up to 150 KB. Paste it in a note or a chat. To open it, paste it in **Text of a QR code**.
+
+If you scanned the content with the camera and did not save or copy it, the app asks for confirmation before it discards it.
+
+If a set or an animated QR is not complete, the app shows what is missing and you can continue the scan from that point. If the content is protected with a password, you can continue also after the app locks, within 10 minutes of the last part read. The app does not lock while the camera is reading new parts.
 
 ### Files received in a chat
 

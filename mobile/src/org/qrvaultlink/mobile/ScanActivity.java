@@ -63,6 +63,7 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback, Ca
     /** Decode mode: shared with MainActivity, so parts already read are kept between scans. */
     static QvCodec.Assembler assembler;
     static QvCodec.Item result;
+    static Runnable onNewPart;       // a long scan does not lock the app
     private boolean decodeMode;
     private android.widget.ProgressBar progressBar;
 
@@ -480,6 +481,7 @@ public class ScanActivity extends Activity implements SurfaceHolder.Callback, Ca
             setResult(RESULT_OK, new Intent());
             finish();
         } else if (ev.type == QvCodec.Event.PART || (ev.type == QvCodec.Event.DUPLICATE && ev.total > 0)) {
+            if (ev.type == QvCodec.Event.PART && onNewPart != null) onNewPart.run();
             progress(ev);
         } else if (ev.type == QvCodec.Event.INVALID) {
             long now = System.currentTimeMillis();

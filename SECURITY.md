@@ -7,7 +7,7 @@ Only the latest release of each program receives security fixes.
 | Version | Supported |
 |---|---|
 | Desktop 2.3.1 | Yes |
-| Android 0.5.0 | Yes |
+| Android 0.5.1 | Yes |
 | 1.0 | No |
 
 ## Report a vulnerability
@@ -69,8 +69,9 @@ QR codes of version 1.0 use PBKDF2 with 600,000 iterations and AES-256-GCM. The 
 ## Protection on the phone
 
 - The app has no Internet permission. It asks for the camera only when you scan a code, and camera images are never saved.
-- Texts, files and passwords are not saved by the app. When you share a file or a QR code, Android receives a temporary copy that is deleted when the app locks or starts again.
-- The app opens only with fingerprint, face or PIN. It locks after 2, 3 or 5 minutes without use, or that long after you leave it. While a file picker or the share menu is open, the delay is at least 3 minutes. Locking clears everything in the app.
+- The app saves texts and files only when you ask it to, and it never saves passwords. When you share a file or a QR code, Android receives a temporary copy that is deleted when the app locks or starts again.
+- The app opens only with fingerprint, face or PIN. It locks after 2, 3 or 5 minutes without use, or that long after you leave it. While a file picker or the share menu is open, the delay is at least 3 minutes. The delay starts again when the camera reads a new part of a set or an animated QR.
+- Locking clears everything in the app, with one exception. Content protected with a password and scanned with the camera, or the parts of it already read, stays in memory for 10 minutes. It is always encrypted and is never written to storage. Content without a password and opened content are cleared at once.
 - Screenshots and screen recording are blocked, and the recent apps screen shows no preview.
 - Copied texts and passwords are removed from the clipboard after 15 seconds, or when the app locks. Android 13 and later do not show their preview. A keyboard with its own clipboard history may keep a copy, and Android may not run the removal if the app is closed by force.
 - App data is excluded from cloud backup and from the transfer to a new phone.

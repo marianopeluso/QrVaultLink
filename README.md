@@ -47,7 +47,7 @@ An animated QR is a single code that changes several times a second. The receive
 
 The program is a single file for Windows 10 or 11 (64-bit). You do not need Python and there is nothing to install.
 
-1. Download `qrvaultlink_2_3_1.zip` from the [Releases](https://github.com/marianopeluso/QrVaultLink/releases) page.
+1. Download `qrvaultlink_2_3_1.zip` from the [release of version 2.3.1](https://github.com/marianopeluso/QrVaultLink/releases/tag/v2.3.1).
 2. [Verify the download](#verify-the-download).
 3. Extract the zip into a folder of its own, on your disk or on a USB drive, and start `QRVaultLink_2_3_1.exe`. The folder must be writable, so avoid `C:\Program Files`.
 
@@ -57,9 +57,9 @@ The executable is not signed with a Windows certificate. Windows SmartScreen or 
 
 Android 8.0 or later is required. The app is a preliminary release and has been tested on few phones. Please [tell us your phone model and how it went](https://github.com/marianopeluso/QrVaultLink/issues/new/choose).
 
-1. Download `QRVaultLink_Mobile_0.5.0.apk` from the [Releases](https://github.com/marianopeluso/QrVaultLink/releases) page.
+1. Download `QRVaultLink_Mobile_0.5.1.apk` from the [release of version 0.5.1](https://github.com/marianopeluso/QrVaultLink/releases/tag/mobile-v0.5.1).
 2. [Verify the download](#verify-the-download).
-3. Open the APK on the phone. Android asks you to allow the installation from your browser or file manager.
+3. Open the APK on the phone. Android asks you to allow the installation from your browser or file manager. If you already have version 0.5.0, install the new one over it.
 
 Google Play Protect may show a warning because the app does not come from the Play Store. This is expected for an app distributed on GitHub. You do not need to turn off Play Protect.
 
@@ -91,9 +91,9 @@ gpg --verify qrvaultlink_2_3_1.zip.sha256.asc qrvaultlink_2_3_1.zip.sha256
 On Linux and macOS:
 
 ```bash
-shasum -a 256 -c QRVaultLink_Mobile_0.5.0.apk.sha256
+shasum -a 256 -c QRVaultLink_Mobile_0.5.1.apk.sha256
 gpg --import filesecuresuite.asc
-gpg --verify QRVaultLink_Mobile_0.5.0.apk.sha256.asc QRVaultLink_Mobile_0.5.0.apk.sha256
+gpg --verify QRVaultLink_Mobile_0.5.1.apk.sha256.asc QRVaultLink_Mobile_0.5.1.apk.sha256
 ```
 
 Use the same commands for the other file, with its name. GnuPG reports a good signature and may add that the key is not certified. This is expected. What matters is that the fingerprint matches.

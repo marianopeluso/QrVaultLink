@@ -420,12 +420,14 @@ final class QvCodec {
     private static final class Group {
         Map<String, Object> meta;
         int total;
+        long at;                    // time of the last new part
         final TreeMap<Integer, String> parts = new TreeMap<>();
     }
 
     private static final class Fountain {
         Map<String, Object> meta;
         int k, length, block;
+        long at;                    // time of the last new frame
         final HashMap<Integer, Object[]> pivots = new HashMap<>();   // top bit -> {BitSet, byte[]}
         final Set<Long> seen = new HashSet<>();
     }
@@ -437,6 +439,12 @@ final class QvCodec {
         private final Map<String, Item> done = new HashMap<>();        // sets already read in full
         private final Map<String, Item> plainSeen = new HashMap<>();
         final List<Item> items = new ArrayList<>();
+        private final java.util.function.LongSupplier clock;
+
+        Assembler() { this(() -> System.nanoTime() / 1_000_000L); }
+
+        /** clock: milliseconds, also counted while the phone sleeps. */
+        Assembler(java.util.function.LongSupplier clock) { this.clock = clock; }
 
         Event add(String payload) {
             int nl = payload.indexOf('\n');
@@ -489,6 +497,7 @@ final class QvCodec {
             if (g.total != t) return Event.invalid("This part belongs to a different set.");
             if (g.parts.containsKey((int) i)) return progress(Event.DUPLICATE, g);
             g.parts.put((int) i, body);
+            g.at = clock.getAsLong();
             if (g.parts.size() < g.total) return progress(Event.PART, g);
             groups.remove(id);
             try {
@@ -560,6 +569,7 @@ final class QvCodec {
                 return Event.invalid("This frame belongs to a different animated QR.");
             }
             if (!f.seen.add(seq)) return new Event(Event.DUPLICATE, null, f.pivots.size(), f.k, true, null, null);
+            f.at = clock.getAsLong();
             BitSet mask = fountainMask(id, seq, f.k);
             byte[] row = data.clone();
             while (!mask.isEmpty()) {
@@ -615,6 +625,22 @@ final class QvCodec {
             plainSeen.values().removeIf(x -> x == it);
             items.remove(it);
             Arrays.fill(it.data, (byte) 0);
+        }
+
+        /**
+         * App lock: only encrypted sets still being read stay, for keepMs after their last new part.
+         * Everything else is forgotten. Returns the milliseconds left, 0 when nothing stays.
+         */
+        long keepEncrypted(long keepMs) {
+            long now = clock.getAsLong(), left = 0;
+            groups.values().removeIf(g -> !"A".equals(g.meta.get("a")) || now - g.at >= keepMs);
+            fountains.values().removeIf(f -> !"A".equals(f.meta.get("a")) || now - f.at >= keepMs);
+            for (Group g : groups.values()) left = Math.max(left, keepMs - (now - g.at));
+            for (Fountain f : fountains.values()) left = Math.max(left, keepMs - (now - f.at));
+            done.clear();
+            plainSeen.clear();
+            items.clear();
+            return left;
         }
 
         void clear() {
